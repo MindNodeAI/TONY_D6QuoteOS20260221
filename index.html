@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TONY 金句 QuoteOS™ V1.3 Enterprise</title>
+    
+    <!-- 1. 環境 Polyfill 與全域變數重置 -->
+    <script>
+        // 模擬 Node.js 環境變數，防止套件報錯
+        window.global = window;
+        window.process = { env: { NODE_ENV: 'development' } };
+        
+        // 關鍵：清除 AMD/CommonJS 標記，強制 UMD 套件使用全域變數 (Global Variable) 模式
+        window.define = undefined;
+        window.module = undefined;
+    </script>
+
+    <!-- 2. 載入字體 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+    <!-- 3. 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'sans-serif'],
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0', transform: 'translateY(10px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    },
+                    animation: {
+                        fadeIn: 'fadeIn 0.3s ease-out forwards',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- 4. 載入 React 核心 (使用 Development 版本以確保 UMD 相容性最佳) -->
+    <script src="https://unpkg.com/react@18.2.0/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.development.js" crossorigin></script>
+    
+    <!-- 5. 強制全域綁定 React (Lucide 載入前必須存在) -->
+    <script>
+        window.React = React;
+        window.ReactDOM = ReactDOM;
+        // 部分舊版 UMD 可能會找小寫的 react
+        window.react = React;
+    </script>
+
+    <!-- 6. 載入 Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- 7. 載入 Lucide Icons (0.263.1 - 最穩定的單檔 UMD 版本) -->
+    <script src="https://unpkg.com/lucide-react@0.263.1/dist/umd/lucide-react.min.js"></script>
+
+    <style>
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-900 overflow-hidden">
+    
+    <div id="root"></div>
+
+    <!-- 應用程式邏輯 -->
+    <script type="text/babel">
+        // --- 解構 React ---
+        const { useState, useEffect } = React;
+        
+        // --- 解構 Lucide Icons ---
+        // 在 0.263.1 版本中，全域變數固定為 window.lucide
+        // 加入多重檢查確保不會白畫面
+        const LucideLibrary = window.lucide || window.lucideReact || window.LucideReact || {};
+        
+        // 如果載入失敗，提供一個空的 fallback 避免解構錯誤
+        const { 
+            LayoutDashboard, Sparkles, Library, Settings, FileText, Search, Copy, Star, Edit3, 
+            Zap, Check, Share2, Info, Globe, Plus, Trash2, Save, Brain, ShieldCheck, UserCheck, 
+            Key, ExternalLink, AlertTriangle, Video, ChevronRight, HelpCircle, MousePointerClick, 
+            Loader2, User, GraduationCap, Briefcase, Award, Image: ImageIcon 
+        } = LucideLibrary;
+
+        // --- Constants ---
+        const TOPICS = ["時間", "選擇", "韌性", "學習", "轉型", "紀律", "孤獨", "合作", "談判", "品牌", "成長", "健康"];
+        const AUDIENCES = ["中小企業主", "學生", "主管", "一般大眾", "銀髮族", "創業者", "保險業務"];
+        const TONES = ["顧問式", "詩意", "俏皮", "犀利", "溫柔堅定", "理性冷靜", "熱血激勵"];
+        const USE_CASES = ["短影音開頭鉤子", "結尾金句", "簡報收尾", "貼文主標", "課堂收斂", "品牌Slogan"];
+        const DEFAULT_BRAND_TAGS = ["道×智", "共修", "勢", "心", "轉譯", "落地", "顧問", "決策", "韌性"];
+
+        const IMAGES = {
+            LOGO: "https://i.postimg.cc/fT2sQW09/1.png",
+            AVATAR: "https://i.postimg.cc/Y9NHgbfR/Gemini_Generated_Image_dn5aw3dn5aw3dn5a.png"
+        };
+
+        // --- Helper: Copy to Clipboard (Fix: Use execCommand for iframe compatibility) ---
+        const copyToClipboard = (text) => {
+            // 在受限的 iframe 環境中，navigator.clipboard 會因為 Permissions Policy 被阻擋。
+            // 因此，我們完全依賴傳統的 document.execCommand('copy')，它在這種環境下通常更穩定。
+            try {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                
+                // 設定樣式使其不可見但仍可被選取
+                textarea.style.position = 'fixed'; // 使用 fixed 防止頁面滾動
+                textarea.style.left = '-9999px';
+                textarea.style.top = '0';
+                textarea.setAttribute('readonly', ''); // 防止在手機上彈出鍵盤
+                
+                document.body.appendChild(textarea);
+                
+                // 選取文字
+                textarea.focus();
+                textarea.select();
+                textarea.setSelectionRange(0, 99999); // 對於移動設備
+                
+                // 執行複製
+                const successful = document.execCommand('copy');
+                
+                // 清理
+                document.body.removeChild(textarea);
+                
+                return successful;
+            } catch (err) {
+                console.error('Copy failed (fallback)', err);
+                return false;
+            }
+        };
+
+        // --- AI Persona Definition ---
+        const AI_PERSONA = {
+            role: "資深顧問 (非詩人)",
+            definition: "你是一位資深顧問，熟讀人間智慧，擅長把深層哲理轉譯成現代人能立刻使用的一句話。你的語言有溫度，但不濫情；有深度，但不賣弄；永遠以「可被使用」為最高原則。",
+            checklist: [
+                "這句是否清楚表達一個「可理解的觀點」？",
+                "拿掉修辭後，是否還站得住？",
+                "這句話，企業主敢不敢在簡報最後一頁用？",
+                "15 秒內念出來，會不會有力量？"
+            ],
+            identity: "Tony 老師的「第二腦與副手」，負責把「道×智」穩定輸出成可被使用的金句。"
+        };
+
+        // --- Real AI Call Logic (Gemini 2.5 Pro) ---
+        const callGeminiAPI = async (apiKey, formData) => {
+            const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent?key=${apiKey}`;
+            
+            const systemPrompt = `
+                Role: ${AI_PERSONA.role}
+                Identity: ${AI_PERSONA.identity}
+                Definition: ${AI_PERSONA.definition}
+                Checklist: ${AI_PERSONA.checklist.join(', ')}
+                
+                Task: Generate ${formData.count} unique, insightful quotes based on the context.
+                
+                Context:
+                - Topic: ${formData.topic}
+                - Target Audience: ${formData.audience}
+                - Tone: ${formData.tone.join(', ')}
+                - Philosophy/Brand: ${formData.philosophy?.join(', ') || ''}, Brand Tags: ${formData.brand_signature}
+                - Use Case: ${formData.use_case}
+                - Constraints: ${formData.no_go.join(', ')}
+                
+                Output Format: 
+                Return a valid JSON Array of objects. Each object MUST have these keys: 
+                - "style" (one of: steady/poetic/humor/sharp)
+                - "main" (The main quote in Traditional Chinese)
+                - "sub" (A short elaboration or context in Traditional Chinese)
+                - "en" (English translation of the main quote)
+                - "voiceover" (A 15-second spoken script in Traditional Chinese, natural and conversational)
+                - "visual_prompt" (A detailed English prompt for Sora/Runway, cinematic scene description, max 30 words.)
+                - "image_prompt" (A detailed, professional photography prompt in Traditional Chinese. It must deeply interpret the quote's metaphor. 
+                MANDATORY ELEMENTS:
+                1. Visual Subject: Clear description of the scene metaphor.
+                2. Photography Specs: Lens type (e.g., 85mm, 35mm wide-angle), Aperture (e.g., f/1.8, f/2.8), Camera (e.g., Sony A7R IV, Leica M6).
+                3. Lighting: (e.g., Cinematic lighting, Rim light, Volumetric lighting, Golden hour, Softbox).
+                4. Film Stock/Style: (e.g., Kodak Portra 400, Fujifilm Velvia, 8k resolution, Hyper-realistic, Grainy texture).
+                5. Composition: (e.g., Rule of thirds, Center composition, Depth of field).
+                6. Technical Constraint: Must end with "比例 9:16" or "--ar 9:16" and "無文字 (No Text)".)
+
+                Ensure the output is valid JSON without Markdown formatting.
+            `;
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: systemPrompt }] }]
+                    })
+                });
+
+                const data = await response.json();
+                if (data.error) throw new Error(data.error.message);
+
+                const text = data.candidates[0].content.parts[0].text;
+                const jsonStr = text.replace(/```json|```/g, '').trim();
+                return JSON.parse(jsonStr);
+
+            } catch (error) {
+                console.error("AI Generation Error:", error);
+                throw error;
+            }
+        };
+
+        const callGeminiRewrite = async (apiKey, originalItem, instruction, constraints) => {
+            const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent?key=${apiKey}`;
+            
+            const prompt = `
+                Role: Expert Copywriter & Editor.
+                Task: Rewrite the specific quote below based on the user's instruction.
+                
+                Original Main Quote: "${originalItem.main}"
+                Original Sub Quote: "${originalItem.sub}"
+                
+                User Instruction: Make it "${instruction}".
+                Global Constraints: ${constraints.join(', ')}.
+                
+                Output Format: Return a SINGLE valid JSON object (not an array) with keys: "main", "sub", "en".
+                Do not wrap in markdown.
+            `;
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                });
+
+                const data = await response.json();
+                if (data.error) throw new Error(data.error.message);
+
+                const text = data.candidates[0].content.parts[0].text;
+                const jsonStr = text.replace(/```json|```/g, '').trim();
+                return JSON.parse(jsonStr);
+            } catch (error) {
+                console.error("AI Rewrite Error:", error);
+                throw error;
+            }
+        };
+
+        // --- Mock Fallback Logic ---
+        const generateMockQuote = (style, topic) => {
+            const templates = {
+                steady: [
+                    { main: `${topic}不催你，它篩你。`, sub: `你以為${topic}在流逝，其實它在替你淘汰不重要的選擇。`, en: `Time doesn't rush you; it filters you.` },
+                    { main: `真正的${topic}，不是快，是準。`, sub: `方向錯了，再快的速度也只是加速撞牆。`, en: `True ${topic} isn't about speed, but precision.` }
+                ],
+                poetic: [
+                    { main: `在${topic}的縫隙裡，看見光。`, sub: `不必追逐${topic}，要讓${topic}流經你，成為你的養分。`, en: `See the light in the cracks of ${topic}.` },
+                    { main: `${topic}如水，善利萬物而不爭。`, sub: `順著${topic}的紋理走，你會發現阻力最小的路。`, en: `${topic} is like water, benefiting all things without conflict.` }
+                ],
+                humor: [
+                    { main: `別跟${topic}賽跑，你會輸在起跑線。`, sub: `因為${topic}根本沒在跑，它是在看你瞎忙。`, en: `Don't race against ${topic}; it's watching you panic.` },
+                    { main: `${topic}就像牙膏，擠擠總會有的？`, sub: `不，${topic}用完了就是沒了，你以為是牙膏啊。`, en: `${topic} is not toothpaste. Once gone, it's gone.` }
+                ],
+                sharp: [
+                    { main: `你的${topic}不值錢，因為你沒產出。`, sub: `沒有結果的${topic}投入，在商業上就叫「浪費」。`, en: `Your ${topic} is worthless without output.` },
+                    { main: `承認吧，你不是沒${topic}，你是沒膽。`, sub: `沒膽做決策，所以拿「沒${topic}」當藉口。`, en: `Admit it, you don't lack ${topic}, you lack guts.` }
+                ]
+            };
+            const pool = templates[style] || templates.steady;
+            const item = pool[Math.floor(Math.random() * pool.length)];
+            
+            return {
+                ...item,
+                voiceover_15s: `(旁白 15s) ${item.main} ${item.sub}`,
+                visual_prompt: `Cinematic shot, realistic lighting, 16:9, ${style} atmosphere, visualizing "${topic}"`,
+                image_prompt: `畫面描述：極簡主義風格，畫面中央是一座孤獨的燈塔在風雨中屹立，象徵${topic}的力量。\n攝影參數：Sony A7R IV，85mm 人像定焦鏡，f/1.8 大光圈，景深效果(Bokeh)。\n光影設定：戲劇性側光 (Rim Light)，冷色調，高對比度。\n底片質感：Kodak Portra 400 顆粒感。\n構圖：三分法構圖，留白。\n限制：畫面無文字。\n比例 9:16`
+            };
+        };
+
+        // --- Components ---
+
+        const SidebarItem = ({ icon: Icon, label, active, onClick }) => (
+            <button
+                onClick={onClick}
+                className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors ${
+                active 
+                    ? 'bg-slate-800 text-white shadow-lg border-l-4 border-emerald-500' 
+                    : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                }`}
+            >
+                {Icon && <Icon size={20} />}
+                <span className="font-medium">{label}</span>
+            </button>
+        );
+
+        const StepIndicator = ({ number, title, active, completed }) => (
+            <div className={`flex items-center space-x-2 ${active ? 'text-emerald-400' : completed ? 'text-slate-300' : 'text-slate-600'}`}>
+                <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold border ${
+                active ? 'border-emerald-400 bg-emerald-400/20' : completed ? 'bg-slate-700 border-slate-700' : 'border-slate-600'
+                }`}>
+                {completed ? (Check ? <Check size={14} /> : number) : number}
+                </div>
+                <span className="text-sm font-medium">{title}</span>
+            </div>
+        );
+
+        const QuoteCard = ({ item, onRewrite, onFavorite, readOnly = false }) => (
+            <div className="bg-white rounded-xl p-6 shadow-sm hover:shadow-md transition-shadow border border-slate-100 relative group flex flex-col h-full animate-fadeIn">
+                <div className="flex justify-between items-start mb-4">
+                <span className={`text-xs font-bold px-2 py-1 rounded uppercase tracking-wide ${
+                    item.style === 'steady' ? 'bg-blue-100 text-blue-700' :
+                    item.style === 'poetic' ? 'bg-purple-100 text-purple-700' :
+                    item.style === 'humor' ? 'bg-orange-100 text-orange-700' :
+                    'bg-red-100 text-red-700'
+                }`}>
+                    {item.style === 'steady' ? '穩重' : item.style === 'poetic' ? '詩意' : item.style === 'humor' ? '幽默' : '犀利'}
+                </span>
+                <div className={`flex space-x-1 transition-opacity ${readOnly ? '' : 'opacity-0 group-hover:opacity-100'}`}>
+                    <button 
+                    onClick={() => onFavorite && onFavorite(item.id)} 
+                    className={`p-1.5 rounded hover:bg-slate-100 ${item.is_favorite ? 'text-yellow-400' : 'text-slate-400'}`}
+                    title={item.is_favorite ? "取消收藏" : "收藏至金句庫"}
+                    >
+                    {Star && <Star size={16} fill={item.is_favorite ? "currentColor" : "none"} />}
+                    </button>
+                    {!readOnly && (
+                    <React.Fragment>
+                        <button onClick={() => onRewrite && onRewrite(item)} className="p-1.5 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-700">
+                        {Edit3 && <Edit3 size={16} />}
+                        </button>
+                        <button 
+                        onClick={() => {
+                            const text = `${item.main}\n${item.sub}\n\n-- TONY 金句QuoteOS`;
+                            const success = copyToClipboard(text);
+                            if (success) {
+                                alert("已複製單句！");
+                            } else {
+                                alert("複製失敗，請手動複製");
+                            }
+                        }}
+                        className="p-1.5 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-700"
+                        >
+                        {Copy && <Copy size={16} />}
+                        </button>
+                    </React.Fragment>
+                    )}
+                </div>
+                </div>
+                
+                <div className="mb-4 flex-1">
+                <h3 className="text-xl font-bold text-slate-800 mb-2 leading-tight tracking-tight">{item.main}</h3>
+                <p className="text-slate-500 text-sm leading-relaxed mb-3">{item.sub}</p>
+                <div className="mt-3 pt-3 border-t border-slate-100 flex items-start space-x-2">
+                    {Globe && <Globe size={14} className="text-slate-300 mt-0.5 flex-shrink-0" />}
+                    <p className="text-slate-400 text-xs italic font-serif leading-relaxed">"{item.en}"</p>
+                </div>
+                </div>
+
+                <div className="pt-3 mt-auto flex justify-between items-end">
+                <div className="flex flex-wrap gap-2">
+                    {item.tags?.map((tag, idx) => (
+                    <span key={idx} className="text-xs text-slate-400 bg-slate-50 px-2 py-0.5 rounded">#{tag}</span>
+                    ))}
+                </div>
+                </div>
+            </div>
+        );
+
+        // --- Main App Component ---
+        function TonyQuoteOS() {
+            const [activePage, setActivePage] = useState('dashboard');
+            const [isGenerating, setIsGenerating] = useState(false);
+            const [activeTab, setActiveTab] = useState('cards');
+            
+            // -- Data State (Persistence) --
+            const [libraryItems, setLibraryItems] = useState(() => {
+                const saved = localStorage.getItem('tony_library');
+                return saved ? JSON.parse(saved) : [];
+            });
+
+            const [userPresets, setUserPresets] = useState(() => {
+                const saved = localStorage.getItem('tony_presets');
+                return saved ? JSON.parse(saved) : [
+                { 
+                    id: "p1", 
+                    name: "道×智｜顧問式落地", 
+                    desc: "理性、可執行、適合企業內訓", 
+                    formData: { tone: ["顧問式", "理性冷靜"], philosophy: ["道家", "現代心理學"], brand_signature: "道×智, 落地, 決策" },
+                    active: true 
+                },
+                { 
+                    id: "p2", 
+                    name: "道×智｜詩意溫度", 
+                    desc: "適合品牌文案、影片旁白", 
+                    formData: { tone: ["詩意", "溫柔堅定"], use_case: "品牌Slogan", brand_signature: "道×智, 心, 溫度" },
+                    active: false 
+                },
+                { 
+                    id: "p3", 
+                    name: "反差幽默｜不油不膩", 
+                    desc: "適合社群吸睛、短影音開頭", 
+                    formData: { tone: ["俏皮", "犀利"], use_case: "短影音開頭鉤子" },
+                    active: false 
+                }
+                ];
+            });
+            
+            // -- API Key State --
+            const [apiKey, setApiKey] = useState(() => {
+                return localStorage.getItem('tony_api_key') || '';
+            });
+            const [showKeyWarning, setShowKeyWarning] = useState(false);
+
+            const [generatedPack, setGeneratedPack] = useState(null);
+
+            const [formData, setFormData] = useState({
+                topic: '時間',
+                audience: '中小企業主',
+                tone: ['顧問式', '溫柔堅定'],
+                philosophy: ['道家', '現代心理學'],
+                use_case: '結尾金句',
+                brand_signature: DEFAULT_BRAND_TAGS.join(', '),
+                no_go: ['不空泛', '不灑雞湯'],
+                count: 5,
+            });
+
+            // Effects
+            useEffect(() => localStorage.setItem('tony_library', JSON.stringify(libraryItems)), [libraryItems]);
+            useEffect(() => localStorage.setItem('tony_presets', JSON.stringify(userPresets)), [userPresets]);
+            useEffect(() => localStorage.setItem('tony_api_key', apiKey), [apiKey]);
+
+            // Modal State
+            const [rewriteModalOpen, setRewriteModalOpen] = useState(false);
+            const [editingItem, setEditingItem] = useState(null);
+            const [selectedRewriteMode, setSelectedRewriteMode] = useState('');
+            const [isRewriting, setIsRewriting] = useState(false);
+            
+            // Handlers
+            const handleQuickStart = (presetId) => {
+                const preset = userPresets.find(p => p.id === presetId);
+                if (preset) {
+                setFormData(prev => ({ ...prev, ...preset.formData }));
+                setActivePage('generate');
+                }
+            };
+
+            const handleAddPreset = () => {
+                const confirmMsg = `即將建立新模板：\n\n• 語氣：${formData.tone.join(', ')}\n• 品牌指紋：${formData.brand_signature}\n\n這會儲存您「目前在生成頁面 (Generate)」的設定。\n\n請輸入新模板名稱：`;
+                const name = window.prompt(confirmMsg, "Tony 老師｜新自訂模板");
+                
+                if (!name) return;
+                const desc = window.prompt("請輸入簡短描述 (例如：適合社群貼文):", "適合...");
+                
+                const newPreset = { 
+                id: `p_${Date.now()}`, 
+                name: name, 
+                desc: desc || "自訂模板", 
+                formData: { ...formData },
+                active: false 
+                };
+                
+                setUserPresets([...userPresets, newPreset]);
+                alert("✅ 模板已儲存！下次可直接點擊套用。");
+            };
+
+            const handleDeletePreset = (id) => {
+                if(confirm("確定要刪除這個預設模板嗎？")) {
+                setUserPresets(userPresets.filter(p => p.id !== id));
+                }
+            };
+
+            const handleGenerate = async () => {
+                if (!apiKey) {
+                setShowKeyWarning(true);
+                return;
+                }
+
+                setIsGenerating(true);
+                setShowKeyWarning(false);
+
+                try {
+                let items = [];
+                try {
+                    const apiItems = await callGeminiAPI(apiKey, formData);
+                    items = apiItems.map((item, i) => ({
+                    id: `qi_${Date.now()}_${i}`,
+                    style: item.style || 'steady',
+                    main: item.main,
+                    sub: item.sub,
+                    en: item.en,
+                    voiceover_15s: item.voiceover || `(旁白 15s) ${item.main} ${item.sub}`,
+                    visual_prompt: item.visual_prompt || `Cinematic shot, realistic lighting, 16:9, ${item.style} atmosphere, visualizing "${formData.topic}"`,
+                    image_prompt: item.image_prompt || `(模擬) 畫面呈現極簡風格，體現${formData.topic}的意境，無文字，比例9:16`,
+                    tags: [formData.topic, ...formData.tone.slice(0, 1)],
+                    is_favorite: false,
+                    created_at: new Date().toLocaleDateString()
+                    }));
+                } catch (err) {
+                    console.warn("API Call Failed, falling back to mock:", err);
+                    alert("API 連線失敗或 Key 無效，轉為模擬模式演示。\n錯誤: " + err.message);
+                    const count = formData.count;
+                    const styles = ['steady', 'poetic', 'humor', 'sharp'];
+                    for (let i = 0; i < count; i++) {
+                        const style = styles[i % styles.length];
+                        const content = generateMockQuote(style, formData.topic);
+                        items.push({
+                        id: `qi_${Date.now()}_${i}`,
+                        style: style,
+                        main: content.main,
+                        sub: content.sub,
+                        en: content.en,
+                        voiceover_15s: content.voiceover_15s,
+                        visual_prompt: content.visual_prompt,
+                        image_prompt: content.image_prompt,
+                        tags: [formData.topic, '模擬模式'],
+                        is_favorite: false,
+                        created_at: new Date().toLocaleDateString()
+                        });
+                    }
+                }
+
+                setGeneratedPack({
+                    id: `qp_${Date.now()}`,
+                    created_at: new Date().toISOString(),
+                    inputs: formData,
+                    items: items
+                });
+                setActiveTab('cards');
+
+                } catch (e) {
+                alert("生成發生嚴重錯誤");
+                } finally {
+                setIsGenerating(false);
+                }
+            };
+
+            const handleRewrite = async () => {
+                if (!selectedRewriteMode) {
+                alert("請選擇一個改寫方向");
+                return;
+                }
+                
+                setIsRewriting(true);
+                try {
+                let newItemData;
+                if (apiKey) {
+                    newItemData = await callGeminiRewrite(apiKey, editingItem, selectedRewriteMode, formData.no_go);
+                } else {
+                    await new Promise(r => setTimeout(r, 1000));
+                    newItemData = {
+                    main: `(改寫：${selectedRewriteMode}) ${editingItem.main}`,
+                    sub: `這是模擬的改寫結果。請設定 API Key 以啟用 AI 智慧改寫。`,
+                    en: `(Rewritten: ${selectedRewriteMode}) ${editingItem.en}`
+                    };
+                }
+
+                const updatedItems = generatedPack.items.map(item => 
+                    item.id === editingItem.id 
+                    ? { ...item, ...newItemData } 
+                    : item
+                );
+                
+                setGeneratedPack({ ...generatedPack, items: updatedItems });
+                setRewriteModalOpen(false);
+                alert("✨ 改寫完成！");
+
+                } catch (err) {
+                alert("改寫失敗: " + err.message);
+                } finally {
+                setIsRewriting(false);
+                }
+            };
+
+            const toggleFavorite = (id) => {
+                if (generatedPack) {
+                const targetItem = generatedPack.items.find(i => i.id === id);
+                const isFav = !targetItem.is_favorite;
+                const newItems = generatedPack.items.map(item => item.id === id ? { ...item, is_favorite: isFav } : item);
+                setGeneratedPack({ ...generatedPack, items: newItems });
+
+                if (isFav) {
+                    if (!libraryItems.find(i => i.id === id)) {
+                    setLibraryItems([{...targetItem, is_favorite: true}, ...libraryItems]);
+                    }
+                } else {
+                    setLibraryItems(libraryItems.filter(i => i.id !== id));
+                }
+                } else {
+                setLibraryItems(libraryItems.map(item => item.id === id ? { ...item, is_favorite: !item.is_favorite } : item));
+                }
+            };
+
+            // --- Generate Export Text Content Helper ---
+            const getExportTextContent = () => {
+                if(!generatedPack) return '';
+                return `# QuotePack: ${generatedPack.inputs.topic}
+> Context: ${generatedPack.inputs.audience} | Tone: ${generatedPack.inputs.tone.join(', ')}
+
+${generatedPack.items.map((item, i) => `
+## ${i+1}. [${item.style.toUpperCase()}]
+**CN: "${item.main}"**
+*${item.sub}*
+EN: "${item.en}"
+VOICEOVER: "${item.voiceover_15s}"
+---`).join('')}
+`;
+            };
+
+            const renderContent = () => {
+                switch (activePage) {
+                case 'dashboard':
+                    return (
+                    <div className="p-8 max-w-5xl mx-auto animate-fadeIn">
+                        <header className="mb-10">
+                        <h1 className="text-3xl font-bold text-slate-900 mb-2">歡迎回來，Tony 老師</h1>
+                        <p className="text-slate-500">
+                            TONY 金句QuoteOS™ V1.3 Enterprise (AI Powered)
+                        </p>
+                        {!apiKey && (
+                            <div onClick={() => setActivePage('settings')} className="mt-4 bg-orange-50 border border-orange-200 p-4 rounded-xl flex items-start gap-3 cursor-pointer hover:bg-orange-100 transition-colors">
+                            {AlertTriangle && <AlertTriangle className="text-orange-500 mt-0.5" size={20} />}
+                            <div>
+                                <h3 className="font-bold text-orange-800 text-sm">尚未設定 AI 金鑰</h3>
+                                <p className="text-xs text-orange-600 mt-1">系統目前處於「離線模擬模式」。請前往設定輸入 API Key 以解鎖完整大腦。</p>
+                            </div>
+                            {ChevronRight && <ChevronRight className="ml-auto text-orange-400" size={16} />}
+                            </div>
+                        )}
+                        </header>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+                        {userPresets.slice(0, 3).map((preset, idx) => (
+                            <div 
+                            key={preset.id}
+                            onClick={() => handleQuickStart(preset.id)}
+                            className={`rounded-xl p-6 shadow-lg cursor-pointer transform hover:scale-105 transition-all relative overflow-hidden ${
+                                idx === 0 ? 'bg-gradient-to-br from-emerald-500 to-teal-700 text-white' : 'bg-white border border-slate-200 text-slate-800'
+                            }`}
+                            >
+                            <div className={`w-10 h-10 rounded-lg flex items-center justify-center mb-4 ${idx === 0 ? 'bg-white/20' : 'bg-slate-100 text-emerald-600'}`}>
+                                {Zap && <Zap size={20} />}
+                            </div>
+                            <h3 className="text-xl font-bold mb-1">{preset.name}</h3>
+                            <p className={`text-sm ${idx === 0 ? 'text-emerald-100' : 'text-slate-500'}`}>{preset.desc}</p>
+                            </div>
+                        ))}
+                        </div>
+                        
+                        <h2 className="text-lg font-bold text-slate-800 mb-4">金句庫概況</h2>
+                        <div className="bg-white rounded-xl border border-slate-200 p-6 min-h-[100px]">
+                        {libraryItems.length === 0 ? <div className="text-center text-slate-400">尚無收藏</div> : 
+                            <div className="flex flex-col gap-3">
+                            {libraryItems.slice(0,3).map(i => (
+                                <div key={i.id} className="flex justify-between items-center border-b border-slate-50 pb-2">
+                                <span className="truncate text-sm text-slate-700 w-2/3">{i.main}</span>
+                                <span className="text-xs text-slate-400">{i.created_at}</span>
+                                </div>
+                            ))}
+                            </div>
+                        }
+                        </div>
+                    </div>
+                    );
+
+                case 'profile':
+                    return (
+                    <div className="p-8 max-w-5xl mx-auto h-full overflow-y-auto no-scrollbar">
+                        <header className="mb-8 flex items-center gap-6">
+                        <img src={IMAGES.AVATAR} alt="Tony Avatar" className="w-24 h-24 rounded-full border-4 border-white shadow-lg" />
+                        <div>
+                            <h1 className="text-3xl font-bold text-slate-900 mb-2">TONY 楊文澤</h1>
+                            <p className="text-emerald-700 font-medium">資深數位行銷科技顧問 | 生成式 AI 創作者 | 創業導師</p>
+                        </div>
+                        </header>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-12">
+                        {/* 學歷 */}
+                        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                            <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                            {GraduationCap && <GraduationCap className="text-emerald-600" size={20}/>} 學歷
+                            </h3>
+                            <ul className="space-y-2 text-slate-600 text-sm">
+                            <li>• 台大 EMBA 商學組</li>
+                            <li>• 美國 Arizona State University 互動多媒體設計</li>
+                            <li>• 北科大 工業設計</li>
+                            </ul>
+                        </div>
+
+                        {/* 現職 */}
+                        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                            <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                            {Briefcase && <Briefcase className="text-emerald-600" size={20}/>} 現職
+                            </h3>
+                            <ul className="space-y-2 text-slate-600 text-sm">
+                            <li>• 龍華科大 數位行銷講師</li>
+                            <li>• 智策慧 品牌行銷科技顧問</li>
+                            </ul>
+                        </div>
+
+                        {/* 重要經歷 */}
+                        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm md:col-span-2">
+                            <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                            {Award && <Award className="text-emerald-600" size={20}/>} 重要經歷
+                            </h3>
+                            <div className="space-y-4 text-slate-600 text-sm">
+                            <div>
+                                <span className="font-bold text-slate-800 block mb-1">● 轉型創業</span>
+                                脈動心聯股份有限公司 創辦人暨執行長
+                            </div>
+                            <div>
+                                <span className="font-bold text-slate-800 block mb-1">● 上市公司</span>
+                                宏碁集團建碁 AOPEN (3046) 整合營銷處處長 / 全球品牌行銷總監 / 企業發言人
+                            </div>
+                            <div>
+                                <span className="font-bold text-slate-800 block mb-1">● 產業公會</span>
+                                台灣數位看板多媒體聯盟 (DSMA) 副會長
+                            </div>
+                            </div>
+                        </div>
+
+                        {/* 專家授課經歷 */}
+                        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm md:col-span-2">
+                            <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                            {User && <User className="text-emerald-600" size={20}/>} 專家授課經歷
+                            </h3>
+                            <ul className="grid grid-cols-1 md:grid-cols-2 gap-3 text-slate-600 text-sm">
+                            <li>• CPC 生產力中心 經營管理顧問師班 講師 (34/35/36/40屆)</li>
+                            <li>• CPC 培育中小企業成長創價能量 講師</li>
+                            <li>• 台大 EMBA / 長榮 EMBA 業師</li>
+                            <li>• 北科大、政大、世新 業師</li>
+                            <li>• 2021 MarTech 行銷科技行銷長認證班 講師</li>
+                            <li>• 2021/2024/2025 T大使與產業尖兵 講師</li>
+                            <li>• MarTech 行銷科技經理人培訓班講師 (第3-6屆)</li>
+                            <li>• 2025 新光人壽 AI 工具應用 企業內訓講師</li>
+                            </ul>
+                        </div>
+                        </div>
+                    </div>
+                    );
+
+                case 'generate':
+                    return (
+                    <div className="flex h-full">
+                        <div className="w-1/3 border-r border-slate-200 bg-white overflow-y-auto p-6 no-scrollbar">
+                        <div className="mb-6 flex justify-between items-center">
+                            <h2 className="text-xl font-bold text-slate-800">生成設定</h2>
+                            <button onClick={() => setFormData(prev => ({...prev, topic: ''}))} className="text-xs text-slate-400 hover:text-emerald-600">重置</button>
+                        </div>
+
+                        <div className="space-y-8">
+                            {/* Steps */}
+                            <div className="space-y-4">
+                            <StepIndicator number="1" title="主題與受眾" active={true} />
+                            <div className="pl-8 space-y-4">
+                                <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">主題 (Topic) *</label>
+                                <select className="w-full p-2.5 border border-slate-300 rounded-lg bg-slate-50" value={formData.topic} onChange={(e) => setFormData({...formData, topic: e.target.value})}>
+                                    {TOPICS.map(t => <option key={t} value={t}>{t}</option>)}
+                                </select>
+                                </div>
+                                <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">受眾 (Audience) *</label>
+                                <select className="w-full p-2.5 border border-slate-300 rounded-lg bg-slate-50" value={formData.audience} onChange={(e) => setFormData({...formData, audience: e.target.value})}>
+                                    {AUDIENCES.map(a => <option key={a} value={a}>{a}</option>)}
+                                </select>
+                                </div>
+                            </div>
+                            </div>
+
+                            <div className="space-y-4">
+                            <StepIndicator number="2" title="風格設定" active={true} />
+                            <div className="pl-8 space-y-4">
+                                <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">主要語氣</label>
+                                <div className="flex flex-wrap gap-2">
+                                    {TONES.slice(0, 5).map(t => (
+                                    <button key={t} onClick={() => {
+                                        const newTones = formData.tone.includes(t) ? formData.tone.filter(x => x !== t) : [...formData.tone, t];
+                                        setFormData({...formData, tone: newTones});
+                                        }}
+                                        className={`px-3 py-1 rounded-full text-xs border transition-all ${formData.tone.includes(t) ? 'bg-emerald-100 border-emerald-500 text-emerald-800' : 'bg-white border-slate-200 text-slate-600 hover:border-emerald-300'}`}
+                                    >
+                                        {t}
+                                    </button>
+                                    ))}
+                                </div>
+                                </div>
+                                <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">使用場景</label>
+                                <select className="w-full p-2.5 border border-slate-300 rounded-lg bg-slate-50" value={formData.use_case} onChange={(e) => setFormData({...formData, use_case: e.target.value})}>
+                                    {USE_CASES.map(u => <option key={u} value={u}>{u}</option>)}
+                                </select>
+                                </div>
+                            </div>
+                            </div>
+
+                            <div className="space-y-4">
+                            <StepIndicator number="3" title="品牌指紋" active={true} />
+                            <div className="pl-8 space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-700 mb-1">品牌指紋 (Brand Signature)</label>
+                                    <textarea className="w-full p-2 border border-slate-300 rounded-lg text-sm h-20 bg-slate-50" value={formData.brand_signature} onChange={(e) => setFormData({...formData, brand_signature: e.target.value})} />
+                                </div>
+                                <div className="flex items-center space-x-4">
+                                    <span className="text-sm text-slate-700">數量: {formData.count}</span>
+                                    <input type="range" min="1" max="10" step="1" value={formData.count} onChange={(e) => setFormData({...formData, count: parseInt(e.target.value)})} className="flex-1 accent-emerald-600"/>
+                                </div>
+                            </div>
+                            </div>
+
+                            <div className="relative">
+                            <button onClick={handleGenerate} disabled={isGenerating} className="w-full bg-slate-900 hover:bg-emerald-600 text-white font-bold py-4 rounded-xl shadow-lg transform transition-all active:scale-95 flex items-center justify-center space-x-2">
+                                {isGenerating ? <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div> : <React.Fragment>{Sparkles && <Sparkles size={20} />}<span>開始生成金句包</span></React.Fragment>}
+                            </button>
+                            {showKeyWarning && (
+                                <div className="absolute bottom-full mb-2 left-0 w-full bg-red-50 border border-red-200 p-4 rounded-xl shadow-xl animate-bounce">
+                                    <div className="flex items-start gap-3">
+                                    {AlertTriangle && <AlertTriangle className="text-red-500 flex-shrink-0" size={20}/>}
+                                    <div>
+                                        <h4 className="font-bold text-red-700 text-sm">缺少 API 金鑰</h4>
+                                        <p className="text-xs text-red-600 mb-2">請先設定 Key 才能啟用 AI 大腦。</p>
+                                        <div className="flex gap-2">
+                                        <button onClick={() => setActivePage('settings')} className="bg-red-100 hover:bg-red-200 text-red-700 text-xs px-3 py-1.5 rounded-lg font-bold">前往設定</button>
+                                        <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="text-red-500 text-xs underline flex items-center mt-1.5">前往獲取 Key {ExternalLink && <ExternalLink size={10} className="ml-1"/>}</a>
+                                        </div>
+                                    </div>
+                                    </div>
+                                </div>
+                            )}
+                            </div>
+                        </div>
+                        </div>
+
+                        <div className="w-2/3 bg-slate-50 flex flex-col h-full overflow-hidden">
+                        {!generatedPack && !isGenerating ? (
+                            <div className="h-full flex flex-col items-center justify-center text-slate-400">
+                            {Sparkles && <Sparkles size={40} className="mb-4 text-slate-300" />}
+                            <p className="text-lg">等待生成指令...</p>
+                            <div className="mt-2 text-xs bg-slate-200 px-3 py-1 rounded-full text-slate-500">
+                                Status: {apiKey ? 'AI Connected (Gemini 2.5 Pro)' : 'Mock Mode (Offline)'}
+                            </div>
+                            </div>
+                        ) : isGenerating ? (
+                            <div className="h-full flex flex-col items-center justify-center space-y-6">
+                            <div className="flex space-x-2">
+                                <div className="w-3 h-3 bg-emerald-500 rounded-full animate-bounce"></div>
+                                <div className="w-3 h-3 bg-emerald-500 rounded-full animate-bounce delay-100"></div>
+                                <div className="w-3 h-3 bg-emerald-500 rounded-full animate-bounce delay-200"></div>
+                            </div>
+                            <p className="text-slate-600 font-medium">TONY 金句QuoteOS™ 正在萃取道×智觀點...</p>
+                            {apiKey && <p className="text-xs text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full">Calling Gemini 2.5 Pro...</p>}
+                            </div>
+                        ) : (
+                            <React.Fragment>
+                            <div className="bg-white border-b border-slate-200 px-6 py-4 flex justify-between items-center shadow-sm z-10">
+                                <div className="flex space-x-1 bg-slate-100 p-1 rounded-lg">
+                                {['cards', 'export', 'sora', 'image'].map(tab => (
+                                    <button key={tab} onClick={() => setActiveTab(tab)} className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all ${activeTab === tab ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
+                                    {tab === 'cards' ? '金句卡片' : tab === 'export' ? '一鍵輸出' : tab === 'sora' ? 'SORA 連動' : '圖像提示詞'}
+                                    </button>
+                                ))}
+                                </div>
+                                <div className="flex items-center space-x-3">
+                                <span className="text-xs text-slate-400">ID: {generatedPack.id}</span>
+                                </div>
+                            </div>
+
+                            <div className="flex-1 overflow-y-auto p-8 no-scrollbar">
+                                {activeTab === 'cards' && (
+                                <div className="columns-1 md:columns-2 gap-6 space-y-6">
+                                    {generatedPack.items.map(item => (
+                                    <div key={item.id} className="break-inside-avoid h-full">
+                                        <QuoteCard item={item} onFavorite={toggleFavorite} onRewrite={() => { setEditingItem(item); setRewriteModalOpen(true); }} />
+                                    </div>
+                                    ))}
+                                </div>
+                                )}
+                                {activeTab === 'export' && (
+                                // 修正：移除 max-w-2xl mx-auto，改用 w-full
+                                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 w-full">
+                                    <div className="flex justify-between items-center mb-6">
+                                    <h3 className="text-lg font-bold text-slate-800">Export / Markdown</h3>
+                                    {/* 修正：加入 onClick 事件處理 */}
+                                    <button 
+                                        onClick={() => {
+                                            const text = getExportTextContent();
+                                            const success = copyToClipboard(text);
+                                            if (success) alert("✅ 全部內容已複製！");
+                                            else alert("複製失敗，請手動複製");
+                                        }}
+                                        className="flex items-center space-x-2 text-emerald-600 font-medium hover:bg-emerald-50 px-3 py-1 rounded"
+                                    >
+                                        {Copy && <Copy size={16} />} <span>全部複製</span>
+                                    </button>
+                                    </div>
+                                    <pre className="bg-slate-900 text-slate-200 p-6 rounded-lg text-sm font-mono overflow-x-auto whitespace-pre-wrap">
+                                        {getExportTextContent()}
+                                    </pre>
+                                </div>
+                                )}
+                                {activeTab === 'sora' && (
+                                // 修正：移除 max-w-3xl mx-auto，改用 w-full
+                                <div className="space-y-6 w-full">
+                                    <div className="bg-gradient-to-r from-indigo-900 to-purple-900 text-white p-6 rounded-xl shadow-lg">
+                                    <div className="flex items-center space-x-3 mb-2">
+                                        {Video && <Video size={20} className="text-purple-300" />}
+                                        <h3 className="font-bold text-lg">SORA 2.0 提示詞生成器 ✨</h3>
+                                    </div>
+                                    <p className="text-purple-200 text-sm opacity-80">
+                                        以下內容由 Gemini AI 根據金句意境自動生成，包含影片視覺描述 (Visual Prompt) 與口語旁白。
+                                    </p>
+                                    </div>
+
+                                    {generatedPack.items.map((item, i) => (
+                                    <div key={i} className="bg-white border border-slate-200 p-4 rounded-lg flex space-x-4">
+                                        <div className="w-8 h-8 bg-slate-100 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-bold text-slate-500">{i+1}</div>
+                                        <div className="flex-1">
+                                            <div className="text-xs font-bold text-slate-400 mb-1 uppercase flex items-center gap-1">
+                                            {Sparkles && <Sparkles size={10} className="text-emerald-500"/>}
+                                            Visual Prompt (AI Generated)
+                                            </div>
+                                            <p className="text-slate-800 text-sm font-mono bg-slate-50 p-3 rounded border border-slate-100 mb-3 leading-relaxed">
+                                            {item.visual_prompt}
+                                            </p>
+                                            <div className="text-xs font-bold text-slate-400 mb-1 uppercase">VOICEOVER</div>
+                                            <p className="text-emerald-700 text-sm font-medium italic">
+                                            "{item.voiceover_15s}"
+                                            </p>
+                                        </div>
+                                    </div>
+                                    ))}
+                                </div>
+                                )}
+                                {activeTab === 'image' && (
+                                // 修正：移除 max-w-3xl mx-auto，改用 w-full
+                                <div className="space-y-6 w-full">
+                                    <div className="bg-gradient-to-r from-teal-900 to-emerald-900 text-white p-6 rounded-xl shadow-lg">
+                                    <div className="flex items-center space-x-3 mb-2">
+                                        {ImageIcon && <ImageIcon size={20} className="text-emerald-300" />}
+                                        <h3 className="font-bold text-lg">Gemini Nano Banana Pro 圖像提示詞 🎨</h3>
+                                    </div>
+                                    <p className="text-emerald-100 text-sm opacity-80">
+                                        專為 Nano Banana Pro 設計的中文圖像生成指令。無文字、意境優先、比例 9:16。
+                                    </p>
+                                    </div>
+
+                                    {generatedPack.items.map((item, i) => (
+                                    <div key={i} className="bg-white border border-slate-200 p-4 rounded-lg flex space-x-4">
+                                        <div className="w-8 h-8 bg-slate-100 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-bold text-slate-500">{i+1}</div>
+                                        <div className="flex-1">
+                                            <div className="flex justify-between items-start mb-2">
+                                            <div>
+                                                <h4 className="font-bold text-slate-800 text-sm">{item.main}</h4>
+                                                <p className="text-xs text-slate-400">{item.sub}</p>
+                                            </div>
+                                            <button 
+                                                onClick={() => {
+                                                const success = copyToClipboard(item.image_prompt);
+                                                if (success) {
+                                                    alert("圖像提示詞已複製！");
+                                                } else {
+                                                    alert("複製失敗，請手動複製");
+                                                }
+                                                }}
+                                                className="p-1.5 hover:bg-emerald-50 text-slate-400 hover:text-emerald-600 rounded transition-colors"
+                                                title="複製提示詞"
+                                            >
+                                                {Copy && <Copy size={16} />}
+                                            </button>
+                                            </div>
+                                            <div className="bg-emerald-50 border border-emerald-100 p-3 rounded text-sm text-emerald-800 font-medium leading-relaxed">
+                                            {item.image_prompt}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    ))}
+                                </div>
+                                )}
+                            </div>
+                            </React.Fragment>
+                        )}
+                        </div>
+                    </div>
+                    );
+
+                case 'templates':
+                    return (
+                    <div className="p-8 max-w-5xl mx-auto h-full overflow-y-auto no-scrollbar">
+                        <header className="mb-10">
+                        <h1 className="text-3xl font-bold text-slate-900 mb-2">模板管理 (Templates)</h1>
+                        <p className="text-slate-500">自訂您的生成策略，一鍵套用常用的語氣與品牌設定。</p>
+                        </header>
+
+                        {/* Help Section */}
+                        <div className="bg-blue-50 border border-blue-100 rounded-xl p-5 mb-8 flex items-start gap-4">
+                        <div className="bg-blue-100 p-2 rounded-full text-blue-600">
+                            {HelpCircle && <HelpCircle size={20} />}
+                        </div>
+                        <div>
+                            <h3 className="font-bold text-blue-800 text-sm mb-1">💡 模板系統使用指南</h3>
+                            <p className="text-sm text-blue-700 leading-relaxed">
+                            <strong>如何建立新模板？</strong><br/>
+                            1. 先前往 <span className="font-bold underline cursor-pointer" onClick={() => setActivePage('generate')}>開始生成 (Generate)</span> 頁面。<br/>
+                            2. 調整好您喜歡的「語氣、哲學、品牌指紋」等參數。<br/>
+                            3. 回到此頁面，點擊右上角的 <strong>「+ 新增目前設定為模板」</strong>。<br/>
+                            4. 取個好記的名字，下次就能一鍵套用整組設定！
+                            </p>
+                        </div>
+                        </div>
+
+                        <div className="mb-12">
+                        <div className="flex justify-between items-center mb-4">
+                            <h2 className="text-xl font-bold text-slate-800 flex items-center space-x-2">
+                            {Settings && <Settings size={20} className="text-emerald-600"/>}
+                            <span>我的語氣預設</span>
+                            </h2>
+                            <button onClick={handleAddPreset} className="text-sm text-white bg-emerald-600 hover:bg-emerald-700 font-bold flex items-center px-4 py-2 rounded-lg transition-colors shadow-sm">
+                            {Plus && <Plus size={16} className="mr-1"/>} 新增目前設定為模板
+                            </button>
+                        </div>
+                        
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {userPresets.map(preset => (
+                            <div key={preset.id} className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow flex justify-between items-center group">
+                                <div>
+                                <h3 className="font-bold text-slate-800 mb-1">{preset.name}</h3>
+                                <p className="text-sm text-slate-500 mb-3">{preset.desc}</p>
+                                <div className="flex flex-wrap gap-2">
+                                    {/* Display Tones */}
+                                    {preset.formData?.tone?.map(t => (
+                                    <span key={t} className="text-[10px] bg-slate-100 text-slate-600 px-2 py-1 rounded font-medium border border-slate-200">
+                                        {t}
+                                    </span>
+                                    ))}
+                                    {/* Display Brand Signature Preview (First one) */}
+                                    {preset.formData?.brand_signature && (
+                                        <span className="text-[10px] bg-emerald-50 text-emerald-700 px-2 py-1 rounded font-medium border border-emerald-100 flex items-center">
+                                        {Zap && <Zap size={10} className="mr-1"/>} 
+                                        {preset.formData.brand_signature.split(',')[0]}
+                                        </span>
+                                    )}
+                                </div>
+                                </div>
+                                <div className="flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <button 
+                                    onClick={() => handleQuickStart(preset.id)} 
+                                    className="p-2 bg-slate-50 hover:bg-emerald-50 text-slate-400 hover:text-emerald-600 rounded-lg border border-transparent hover:border-emerald-200 transition-colors" 
+                                    title="立即套用"
+                                    >
+                                    {MousePointerClick && <MousePointerClick size={18} />}
+                                    </button>
+                                    <button 
+                                    onClick={() => handleDeletePreset(preset.id)} 
+                                    className="p-2 bg-slate-50 hover:bg-red-50 text-slate-400 hover:text-red-500 rounded-lg border border-transparent hover:border-red-200 transition-colors" 
+                                    title="刪除"
+                                    >
+                                    {Trash2 && <Trash2 size={18} />}
+                                    </button>
+                                </div>
+                            </div>
+                            ))}
+                        </div>
+                        </div>
+                    </div>
+                    );
+
+                case 'settings':
+                    return (
+                    <div className="p-8 max-w-4xl mx-auto h-full overflow-y-auto no-scrollbar">
+                        <header className="mb-10">
+                        <h1 className="text-3xl font-bold text-slate-900 mb-2">AI 大腦設定 (AI Brain Config)</h1>
+                        <p className="text-slate-500">請在此輸入您的 API Key 以啟用 AI 生成功能。</p>
+                        </header>
+
+                        <div className="space-y-8">
+                        {/* 1. API Key Config */}
+                        <div className="bg-white p-6 rounded-xl border border-emerald-100 shadow-sm">
+                            <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                            {Key && <Key size={18} className="text-emerald-600"/>}
+                            API 金鑰配置
+                            </h3>
+                            <div className="bg-slate-50 p-4 rounded-lg border border-slate-200 mb-4">
+                            <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Google Gemini API Key</label>
+                            <div className="flex gap-2">
+                                <input 
+                                type="password" 
+                                value={apiKey}
+                                onChange={(e) => setApiKey(e.target.value)}
+                                placeholder="貼上您的 API Key (AIzaSy...)"
+                                className="flex-1 p-2 border border-slate-300 rounded-md text-sm outline-none focus:border-emerald-500 font-mono"
+                                />
+                                <button className="bg-slate-800 text-white px-4 py-2 rounded-md text-sm font-bold flex items-center gap-1">
+                                {Check && <Check size={14}/>} Saved
+                                </button>
+                            </div>
+                            <p className="text-xs text-slate-400 mt-2">
+                                * 您的 Key 僅儲存於此瀏覽器的 LocalStorage，不會上傳至任何其他伺服器。
+                            </p>
+                            </div>
+                            
+                            {!apiKey && (
+                            <div className="flex items-center gap-2 p-3 bg-blue-50 text-blue-700 rounded-lg text-sm">
+                                {Info && <Info size={16} />}
+                                <span>還沒有 Key 嗎？</span>
+                                <a 
+                                href="https://aistudio.google.com/app/apikey" 
+                                target="_blank" 
+                                rel="noreferrer"
+                                className="underline font-bold hover:text-blue-900 flex items-center gap-1"
+                                >
+                                前往 Google AI Studio 免費獲取 {ExternalLink && <ExternalLink size={12}/>}
+                                </a>
+                            </div>
+                            )}
+                        </div>
+
+                        {/* 2. Persona Card */}
+                        <div className="bg-gradient-to-br from-indigo-900 to-slate-900 rounded-xl p-8 text-white shadow-xl relative overflow-hidden">
+                            <div className="absolute top-0 right-0 p-32 bg-indigo-500/10 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none"></div>
+                            <div className="flex items-start gap-4 mb-6">
+                            <div className="p-3 bg-white/10 rounded-lg">
+                                {Brain && <Brain size={32} className="text-emerald-400" />}
+                            </div>
+                            <div>
+                                <h2 className="text-2xl font-bold mb-1">{AI_PERSONA.role}</h2>
+                                <p className="text-indigo-200 text-sm opacity-90">{AI_PERSONA.identity}</p>
+                            </div>
+                            </div>
+                            
+                            <div className="bg-white/5 rounded-lg p-6 border border-white/10 mb-6">
+                            <h3 className="text-xs font-bold text-emerald-400 uppercase mb-3 flex items-center gap-2">
+                                {UserCheck && <UserCheck size={14}/>} 
+                                System Prompt Persona
+                            </h3>
+                            <p className="text-lg leading-relaxed font-light font-serif">
+                                "{AI_PERSONA.definition}"
+                            </p>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="bg-white/5 rounded-lg p-4 border border-white/10">
+                                <h3 className="text-xs font-bold text-slate-400 uppercase mb-2 flex items-center gap-2">
+                                    {ShieldCheck && <ShieldCheck size={14} />}
+                                    自我檢查清單 (Safety Check)
+                                </h3>
+                                <ul className="space-y-2">
+                                    {AI_PERSONA.checklist.map((item, idx) => (
+                                    <li key={idx} className="flex items-start gap-2 text-sm text-slate-200">
+                                        <span className="text-emerald-500 mt-1">✓</span>
+                                        <span>{item}</span>
+                                    </li>
+                                    ))}
+                                </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* 3. Data Management */}
+                        <div className="bg-white p-6 rounded-xl border border-slate-200">
+                            <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                            {Save && <Save size={18} className="text-slate-400"/>}
+                            本地資料管理
+                            </h3>
+                            <button 
+                            onClick={() => {
+                                if(confirm("確定要清除所有本地資料嗎？(金句庫與設定將重置)")) {
+                                localStorage.clear();
+                                window.location.reload();
+                                }
+                            }}
+                            className="flex items-center justify-center space-x-2 border border-red-200 text-red-600 hover:bg-red-50 px-6 py-3 rounded-lg transition-colors text-sm font-bold"
+                            >
+                            {Trash2 && <Trash2 size={16} />}
+                            <span>重置所有資料 (Factory Reset)</span>
+                            </button>
+                        </div>
+                        </div>
+                    </div>
+                    );
+
+                default:
+                    return <div></div>;
+                }
+            };
+
+            return (
+                <div className="flex h-screen bg-slate-100 font-sans text-slate-900">
+                <aside className="w-64 bg-slate-900 flex flex-col shadow-xl z-20">
+                    <div className="p-6 border-b border-slate-800">
+                    <div className="flex items-center space-x-2 text-emerald-400">
+                        <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-white/10 overflow-hidden">
+                        <img src={IMAGES.LOGO} alt="Logo" className="w-full h-full object-contain" />
+                        </div>
+                        <span className="text-xl font-bold tracking-tight text-white">金句QuoteOS™</span>
+                    </div>
+                    <p className="text-slate-500 text-xs mt-2 pl-1">V1.3 / Enterprise</p>
+                    </div>
+
+                    <nav className="flex-1 p-4 space-y-2 overflow-y-auto no-scrollbar">
+                    <SidebarItem icon={LayoutDashboard} label="儀表板" active={activePage === 'dashboard'} onClick={() => setActivePage('dashboard')} />
+                    <SidebarItem icon={Sparkles} label="開始生成" active={activePage === 'generate'} onClick={() => setActivePage('generate')} />
+                    <SidebarItem icon={Library} label="金句庫" active={activePage === 'library'} onClick={() => setActivePage('library')} />
+                    <SidebarItem icon={FileText} label="模板管理" active={activePage === 'templates'} onClick={() => setActivePage('templates')} />
+                    <SidebarItem icon={User} label="關於顧問" active={activePage === 'profile'} onClick={() => setActivePage('profile')} />
+                    <div className="pt-4 mt-4 border-t border-slate-800">
+                        <SidebarItem icon={Settings} label="AI 大腦設定" active={activePage === 'settings'} onClick={() => setActivePage('settings')} />
+                    </div>
+                    </nav>
+
+                    <div className="p-4 bg-slate-800 m-4 rounded-xl">
+                    <div className="flex justify-between items-end mb-2">
+                        <div className="text-xs text-slate-400">API STATUS</div>
+                        <div className={`text-xs font-bold ${apiKey ? 'text-emerald-400' : 'text-orange-400'}`}>
+                        {apiKey ? 'CONNECTED' : 'OFFLINE'}
+                        </div>
+                    </div>
+                    <div className="w-full bg-slate-700 h-1.5 rounded-full overflow-hidden mb-1">
+                        <div className={`h-full ${apiKey ? 'bg-emerald-500 w-full' : 'bg-orange-500 w-1/4'}`}></div>
+                    </div>
+                    </div>
+                </aside>
+
+                <main className="flex-1 flex flex-col overflow-hidden relative">
+                    <header className="bg-white border-b border-slate-200 h-16 flex items-center justify-between px-8 shadow-sm z-10">
+                    <div className="relative w-96">
+                        {Search && <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400" size={18} />}
+                        <input type="text" placeholder="搜尋金句、專案..." className="w-full pl-10 pr-4 py-2 bg-slate-100 border-none rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-sm transition-all" />
+                    </div>
+                    <div className="flex items-center space-x-4">
+                        <div 
+                        onClick={() => setActivePage('profile')}
+                        className="flex items-center space-x-2 cursor-pointer hover:opacity-80 transition-opacity"
+                        >
+                            <img src={IMAGES.AVATAR} alt="Tony" className="w-8 h-8 rounded-full border border-emerald-200" />
+                            <span className="text-sm font-medium text-slate-700">Tony 老師</span>
+                        </div>
+                    </div>
+                    </header>
+                    
+                    <div className="flex-1 overflow-hidden relative flex flex-col">
+                    <div className="flex-1 overflow-y-auto no-scrollbar">
+                        {renderContent()}
+                    </div>
+                    <footer className="bg-slate-50 border-t border-slate-200 py-3 px-8 text-center">
+                        <p className="text-[10px] text-slate-400">
+                        © 2026 TONY STUDIO. 本教材由 TONY STUDIO 楊文澤顧問設計. All Rights Reserved.
+                        </p>
+                    </footer>
+                    </div>
+                </main>
+
+                {/* REWRITE MODAL */}
+                {rewriteModalOpen && editingItem && (
+                    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center backdrop-blur-sm animate-fadeIn">
+                    <div className="bg-white rounded-2xl shadow-2xl w-[500px] overflow-hidden transform scale-100 transition-all">
+                        <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                        <h3 className="font-bold text-lg text-slate-800 flex items-center gap-2">{Edit3 && <Edit3 size={18} className="text-emerald-600"/>} AI 改寫助手</h3>
+                        <button onClick={() => setRewriteModalOpen(false)} className="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+                        </div>
+                        <div className="p-6">
+                        <div className="mb-6 bg-slate-50 p-4 rounded-lg border border-slate-200">
+                            <div className="text-xs text-slate-400 uppercase font-bold mb-1">原句</div>
+                            <p className="text-slate-800 font-medium">{editingItem.main}</p>
+                        </div>
+                        
+                        <div className="space-y-4 mb-6">
+                            <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-2">請選擇改寫方向</label>
+                            <div className="grid grid-cols-3 gap-2">
+                                {['更狠一點', '更溫柔', '更幽默', '更簡短', '更古典', '更企業'].map(opt => (
+                                <button 
+                                    key={opt}
+                                    onClick={() => setSelectedRewriteMode(opt)}
+                                    className={`border px-3 py-2 rounded-lg text-sm transition-colors text-left flex items-center justify-between ${
+                                    selectedRewriteMode === opt 
+                                        ? 'border-emerald-500 bg-emerald-50 text-emerald-700 font-bold' 
+                                        : 'border-slate-200 hover:border-emerald-300 hover:bg-slate-50 text-slate-600'
+                                    }`}
+                                >
+                                    {opt}
+                                    {selectedRewriteMode === opt && Check && <Check size={14}/>}
+                                </button>
+                                ))}
+                            </div>
+                            </div>
+                        </div>
+
+                        <button 
+                            onClick={handleRewrite} 
+                            disabled={isRewriting || !selectedRewriteMode}
+                            className="w-full bg-slate-900 text-white font-bold py-3 rounded-xl hover:bg-emerald-600 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            {isRewriting ? (
+                            <React.Fragment>
+                                {Loader2 && <Loader2 size={16} className="animate-spin"/>}
+                                <span>Gemini 正在思考中...</span>
+                            </React.Fragment>
+                            ) : (
+                            <React.Fragment>
+                                {Sparkles && <Sparkles size={16} />}
+                                <span>重新生成此句</span>
+                            </React.Fragment>
+                            )}
+                        </button>
+                        </div>
+                    </div>
+                    </div>
+                )}
+                </div>
+            );
+        }
+
+        // --- Render ---
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<TonyQuoteOS />);
+    </script>
+</body>
+</html>
